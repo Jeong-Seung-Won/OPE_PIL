@@ -1,9 +1,6 @@
 # Adaptive Orbital Period Embedding and Physics-informed Loss for Satellite Anomaly Detection
 
-Official implementation of our CIKM 2026 short paper:
-
-> **Adaptive Orbital Period Embedding and Physics-Informed Loss for Satellite Anomaly Detection**
-> *CIKM 2026 (Short Paper Track)*
+Research code for satellite orbit anomaly detection. The accompanying manuscript is unpublished.
 
 We introduce two model-agnostic plug-in components for satellite orbit anomaly detection:
 
@@ -14,7 +11,47 @@ Both components attach to existing reconstruction-based AD backbones with a sing
 
 ---
 
+## Results
+
+All numbers are from the manuscript. Models are trained on anomaly-free orbital elements from 2016 to 2019 and tested on 2020, with synthetic along-track, in-plane and out-of-plane anomalies injected into the test period (about 2.3% of points).
+
+**Binary F1, both components** (AOPE and Physics-informed Loss)
+
+| Backbone | KOMPSAT-3 baseline | KOMPSAT-3 + ours | KOMPSAT-3A baseline | KOMPSAT-3A + ours |
+|---|---:|---:|---:|---:|
+| Anomaly Transformer | 0.655 | **0.804** | 0.752 | **0.899** |
+| MEMTO | 0.666 | **0.839** | 0.788 | **0.900** |
+| Sub-Adjacent Transformer | 0.712 | **0.780** | 0.723 | **0.815** |
+
+**Binary F1, Physics-informed Loss only**
+
+| Backbone | KOMPSAT-3 baseline | KOMPSAT-3 + ours | KOMPSAT-3A baseline | KOMPSAT-3A + ours |
+|---|---:|---:|---:|---:|
+| DAGMM | 0.486 | **0.508** | 0.506 | **0.566** |
+| DTAAD | 0.685 | **0.735** | 0.817 | **0.834** |
+| LSTM-AE | 0.626 | **0.641** | 0.596 | **0.631** |
+| NPSR | 0.732 | **0.811** | 0.678 | **0.774** |
+| TranAD | 0.691 | **0.821** | 0.720 | **0.758** |
+
+How to read these scores:
+
+- The detection threshold is the one that maximizes F1 on the test set, so the scores are an upper bound for a deployed detector.
+- The evaluation code in this repository applies point adjustment: detecting any point of an anomalous segment counts the whole segment as detected.
+- Gains are concentrated on in-plane anomalies. Out-of-plane F1 improved in only 9 of 28 cases.
+
+---
+
 ## Quick start
+
+```bash
+pip install -r requirements.txt
+
+# Check the pipeline on synthetic data (runs on a CPU):
+python examples/make_demo_data.py
+python main.py --root_path data/demo --train_epochs 2 --loss Physics --use_ope 1
+```
+
+The synthetic data only check that the code runs. With the real data in place:
 
 ```bash
 # Default backbone (Anomaly Transformer), MSE loss, no AOPE:
@@ -29,6 +66,20 @@ python main.py --loss Physics --use_ope 1 --model memto
 # Sub-Adjacent Transformer with both components:
 python main.py --loss Physics --use_ope 1 --model sub_adjacent_transformer
 ```
+
+## Data format
+
+The KOMPSAT data and the anomaly-injection script are not included. `main.py` reads two CSV files from `--root_path` (default `./data/KOMPSAT-3A_multiclass`), named by `--train_data_path` and `--test_data_path`:
+
+| Column | Content |
+|---|---|
+| `timestamp` | Time of each one-minute sample |
+| `Semi_major_axis` | km |
+| `Eccentricity` | |
+| `Inclination`, `RAAN`, `Argument_of_perigee`, `Mean_anomaly` | degrees |
+| `Anomaly` (test file only) | 0 normal, 1 along-track, 2 in-plane, 3 out-of-plane |
+
+Keep the six elements in this order, because the Physics-informed Loss selects them by position. Normalization statistics are saved in `--root_path` on the first run, so use a separate folder for each satellite. Early stopping monitors the file given by `--val_data_path`; without it, the training file is used.
 
 ## Backbones
 
@@ -66,6 +117,8 @@ python main.py --loss Physics --use_ope 1 --model sub_adjacent_transformer
 .
 ├── main.py                  # Unified entry point for all eight backbones
 ├── requirements.txt
+├── examples/
+│   └── make_demo_data.py    # Synthetic data for checking the pipeline
 │
 ├── data_provider/
 │   ├── data_factory.py      # Builds the train/test DataLoader
