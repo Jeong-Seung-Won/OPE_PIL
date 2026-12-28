@@ -6,3 +6,4 @@ scipy>=1.10
 tqdm>=4.65
 matplotlib>=3.6
 einops>=0.6
+performer-pytorch>=1.1

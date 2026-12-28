@@ -37,7 +37,7 @@ class Exp_AD_SAT(Exp_AD):
 
     def _build_model(self):
         from models.sub_adjacent_transformer import Model
-        self.device = self.args.gpu
+        self.device = torch.device(f'cuda:{self.args.gpu}' if torch.cuda.is_available() else 'cpu')
         return Model(self.args).to(self.device)
 
     def _raw_model(self):

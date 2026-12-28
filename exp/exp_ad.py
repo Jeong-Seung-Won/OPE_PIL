@@ -23,7 +23,7 @@ class Exp_AD(Exp_Basic):
         super(Exp_AD, self).__init__(args)
         
     def _build_model(self):
-        self.device = self.args.gpu
+        self.device = torch.device(f'cuda:{self.args.gpu}' if torch.cuda.is_available() else 'cpu')
         model = self.model_dict[self.args.model].Model(self.args)
         model = model.to(self.device)
         return model
